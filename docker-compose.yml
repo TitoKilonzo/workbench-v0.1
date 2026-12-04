@@ -1,0 +1,72 @@
+x-backend: &backend
+  build: ./backend
+  restart: unless-stopped
+  environment:
+    WB_SECRET_KEY: ${WB_SECRET_KEY:?set WB_SECRET_KEY in .env}
+    WB_DATABASE_URL: postgresql+psycopg://workbench:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@db:5432/workbench
+    WB_REDIS_URL: redis://redis:6379/0
+    WB_STORAGE_DIR: /data
+    WB_ALLOW_REGISTRATION: ${WB_ALLOW_REGISTRATION:-true}
+    WB_COOKIE_SECURE: ${WB_COOKIE_SECURE:-true}
+    WB_MAX_UPLOAD_MB: ${WB_MAX_UPLOAD_MB:-200}
+    WB_S3_BUCKET: ${WB_S3_BUCKET:-}
+    WB_S3_ENDPOINT: ${WB_S3_ENDPOINT:-}
+    AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
+    AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
+    AWS_DEFAULT_REGION: ${AWS_DEFAULT_REGION:-us-east-1}
+  volumes:
+    - datasets:/data
+  depends_on:
+    db:
+      condition: service_healthy
+    redis:
+      condition: service_started
+
+services:
+  proxy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:-localhost}
+      MAX_UPLOAD_MB: ${WB_MAX_UPLOAD_MB:-200}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+    depends_on: [api, web]
+
+  web:
+    build: ./frontend
+    restart: unless-stopped
+
+  api:
+    <<: *backend
+    mem_limit: 4g
+
+  worker:
+    <<: *backend
+    command: celery -A app.jobs.worker.celery worker --loglevel=info --concurrency=2
+    mem_limit: 4g
+
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: workbench
+      POSTGRES_DB: workbench
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes:
+      - postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "workbench"]
+      interval: 5s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+
+volumes:
+  postgres:
+  datasets:
+  caddy_data:
