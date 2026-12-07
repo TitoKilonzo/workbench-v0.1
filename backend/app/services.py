@@ -29,7 +29,8 @@ def resolver(session: Session, project_id: str) -> DatasetResolver:
 
 def create_version(session: Session, project_id: str, name: str, frame: pl.DataFrame,
                    parent_id: str | None = None,
-                   pipeline: dict[str, object] | None = None) -> DatasetVersion:
+                   pipeline: dict[str, object] | None = None,
+                   source: str | None = None) -> DatasetVersion:
     latest = session.scalar(
         select(func.max(DatasetVersion.number)).where(
             DatasetVersion.project_id == project_id, DatasetVersion.name == name))
@@ -39,6 +40,7 @@ def create_version(session: Session, project_id: str, name: str, frame: pl.DataF
     version = DatasetVersion(
         id=version_id, project_id=project_id, name=name, number=(latest or 0) + 1,
         storage_key=key, rows=frame.height, parent_id=parent_id, pipeline=pipeline,
+        source=source[:300] if source else None,
         columns=[{"name": n, "type": str(t)} for n, t in frame.schema.items()])
     session.add(version)
     session.flush()

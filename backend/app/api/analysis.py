@@ -11,11 +11,10 @@ from pydantic import BaseModel, Field
 from app import services
 from app.api.deps import CurrentUser, Db, require, version_for
 from app.charts.query import ChartSpec, run_chart
-from app.core.config import get_settings
 from app.core.ratelimit import limit
 from app.core.serialize import records
 from app.db.models import Job
-from app.exports import files
+from app.exports import files, pbip
 from app.jobs import worker
 from app.pipeline import Pipeline, PipelineError, preview
 from app.pipeline.python_export import to_python
@@ -97,10 +96,7 @@ def start_run(version_id: str, body: RunIn, user: CurrentUser, db: Db) -> dict[s
     db.add(job)
     services.audit(db, user.id, "pipeline_run", version.project_id, body.output_name)
     db.commit()
-    if get_settings().redis_url:
-        worker.run_pipeline.delay(job.id)
-    else:
-        worker.execute(job.id)
+    worker.submit(job.id)
     return {"job_id": job.id}
 
 
@@ -111,7 +107,8 @@ def get_job(job_id: str, user: CurrentUser, db: Db) -> dict[str, str | None]:
         raise HTTPException(404, "job not found")
     require(db, user, job.project_id, "viewer")
     return {"status": job.status, "error": job.error,
-            "result_version_id": job.result_version_id}
+            "result_version_id": job.result_version_id,
+            "result_model_id": job.result_model_id}
 
 
 @router.post("/versions/{version_id}/chart")
@@ -143,7 +140,7 @@ def sql(project_id: str, body: SqlIn, user: CurrentUser, db: Db) -> dict[str, An
 
 
 @router.get("/versions/{version_id}/export/{kind}")
-def export(version_id: str, kind: Literal["csv", "xlsx", "parquet", "powerbi"],
+def export(version_id: str, kind: Literal["csv", "xlsx", "parquet", "powerbi", "pbip"],
            user: CurrentUser, db: Db) -> Response:
     version = version_for(db, user, version_id, "viewer")
     frame = store.scan(version.storage_key).collect()
@@ -156,6 +153,9 @@ def export(version_id: str, kind: Literal["csv", "xlsx", "parquet", "powerbi"],
         if kind == "parquet":
             return _download(files.to_parquet(frame), f"{stem}.parquet",
                              "application/octet-stream")
+        if kind == "pbip":
+            return _download(pbip.to_pbip(frame, version.name), f"{stem}_pbip.zip",
+                             "application/zip")
         if kind == "powerbi":
             return _download(files.to_powerbi_bundle(frame, version.name),
                              f"{stem}_powerbi.zip", "application/zip")

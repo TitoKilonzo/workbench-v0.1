@@ -8,7 +8,7 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
 
-from app.api import analysis, auth, projects
+from app.api import analysis, auth, platform, projects
 from app.core.config import get_settings
 from app.db.session import init_db
 
@@ -26,7 +26,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
 app = FastAPI(title="Data Analytics Workbench", lifespan=lifespan,
               docs_url=None, redoc_url=None)
 app.add_middleware(GZipMiddleware, minimum_size=1024)
-for router in (auth.router, projects.router, analysis.router):
+for router in (auth.router, projects.router, analysis.router, platform.router):
     app.include_router(router)
 
 

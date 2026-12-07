@@ -5,5 +5,6 @@ __pycache__/
 .*_cache/
 data/
 *.db
+*.rdb
 *.tsbuildinfo
 next-env.d.ts

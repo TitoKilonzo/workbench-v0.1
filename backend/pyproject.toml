@@ -13,7 +13,8 @@ strict = true
 plugins = ["pydantic.mypy"]
 
 [[tool.mypy.overrides]]
-module = ["celery.*", "boto3.*", "docx.*", "pptx.*", "reportlab.*", "xlsxwriter.*", "openpyxl.*", "moto.*"]
+module = ["celery.*", "boto3.*", "docx.*", "pptx.*", "reportlab.*", "xlsxwriter.*", "openpyxl.*", "moto.*", "sklearn.*", "pandas.*", "shap.*", "lightgbm.*",
+          "statsforecast.*", "joblib.*", "pymysql.*"]
 ignore_missing_imports = true
 follow_imports = "skip"
 

@@ -62,3 +62,9 @@ progress { width: 100%; align-self: center; accent-color: var(--color-cobalt); }
   .grid { grid-template-columns: minmax(0, 1fr); }
   .content { padding: 16px; }
 }
+
+.flow { height: 560px; color: var(--color-ink); }
+.node-dataset { border-color: var(--color-cobalt) !important; }
+.node-model { background: var(--color-lime) !important; }
+.comment { white-space: pre-wrap; overflow-wrap: anywhere; }
+.react-flow__controls button { padding: 4px; border-radius: 0; }

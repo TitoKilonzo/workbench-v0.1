@@ -22,7 +22,9 @@ def get_engine() -> Engine:
 
 
 def init_db() -> None:
-    Base.metadata.create_all(get_engine())
+    """SQLite (tests, quick start) only. PostgreSQL is managed by Prisma migrations."""
+    if get_engine().dialect.name == "sqlite":
+        Base.metadata.create_all(get_engine())
 
 
 def get_session() -> Iterator[Session]:

@@ -4,7 +4,16 @@ import datetime as dt
 import uuid
 from typing import Any
 
-from sqlalchemy import JSON, DateTime, ForeignKey, String, Text, UniqueConstraint
+from sqlalchemy import (
+    JSON,
+    DateTime,
+    ForeignKey,
+    MetaData,
+    String,
+    Text,
+    UniqueConstraint,
+)
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
@@ -16,8 +25,19 @@ def now() -> dt.datetime:
     return dt.datetime.now(dt.UTC)
 
 
+# JSON None is stored as SQL NULL; PostgreSQL uses jsonb.
+_JSON = JSON(none_as_null=True).with_variant(JSONB(none_as_null=True), "postgresql")
+
+
 class Base(DeclarativeBase):
-    type_annotation_map = {dict[str, Any]: JSON, list[Any]: JSON, dt.datetime: DateTime(True)}
+    # Constraint names follow Prisma's convention (see prisma/schema.prisma).
+    metadata = MetaData(naming_convention={
+        "pk": "%(table_name)s_pkey",
+        "uq": "%(table_name)s_%(column_0_N_name)s_key",
+        "ix": "%(table_name)s_%(column_0_N_name)s_idx",
+        "fk": "%(table_name)s_%(column_0_N_name)s_fkey",
+    })
+    type_annotation_map = {dict[str, Any]: _JSON, list[Any]: _JSON, dt.datetime: DateTime(True)}
 
 
 class Entity:
@@ -25,8 +45,12 @@ class Entity:
     created_at: Mapped[dt.datetime] = mapped_column(default=now)
 
 
+def _fk(target: str) -> ForeignKey:
+    return ForeignKey(target, ondelete="CASCADE", onupdate="CASCADE")
+
+
 def _project_fk() -> Mapped[str]:
-    return mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
+    return mapped_column(_fk("projects.id"), index=True)
 
 
 class User(Entity, Base):
@@ -43,9 +67,9 @@ class Project(Entity, Base):
 class Membership(Base):
     __tablename__ = "memberships"
     project_id: Mapped[str] = mapped_column(
-        ForeignKey("projects.id", ondelete="CASCADE"), primary_key=True)
+        _fk("projects.id"), primary_key=True)
     user_id: Mapped[str] = mapped_column(
-        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True, index=True)
+        _fk("users.id"), primary_key=True, index=True)
     role: Mapped[str] = mapped_column(String(10))
 
 
@@ -62,6 +86,7 @@ class DatasetVersion(Entity, Base):
     columns: Mapped[list[Any]]
     parent_id: Mapped[str | None] = mapped_column(String(32))
     pipeline: Mapped[dict[str, Any] | None]
+    source: Mapped[str | None] = mapped_column(String(300))
 
 
 class SavedPipeline(Entity, Base):
@@ -74,8 +99,7 @@ class SavedPipeline(Entity, Base):
 class SavedChart(Entity, Base):
     __tablename__ = "charts"
     project_id: Mapped[str] = _project_fk()
-    version_id: Mapped[str] = mapped_column(
-        ForeignKey("dataset_versions.id", ondelete="CASCADE"), index=True)
+    version_id: Mapped[str] = mapped_column(_fk("dataset_versions.id"), index=True)
     name: Mapped[str] = mapped_column(String(120))
     spec: Mapped[dict[str, Any]]
 
@@ -83,10 +107,12 @@ class SavedChart(Entity, Base):
 class Job(Entity, Base):
     __tablename__ = "jobs"
     project_id: Mapped[str] = _project_fk()
+    kind: Mapped[str] = mapped_column(String(10), default="pipeline")
     status: Mapped[str] = mapped_column(String(10), default="queued")
     request: Mapped[dict[str, Any]]
     error: Mapped[str | None] = mapped_column(Text)
     result_version_id: Mapped[str | None] = mapped_column(String(32))
+    result_model_id: Mapped[str | None] = mapped_column(String(32))
 
 
 class AuditLog(Entity, Base):
@@ -95,3 +121,56 @@ class AuditLog(Entity, Base):
     project_id: Mapped[str | None] = mapped_column(String(32), index=True)
     action: Mapped[str] = mapped_column(String(60))
     detail: Mapped[str] = mapped_column(String(300), default="")
+
+
+class Connection(Entity, Base):
+    __tablename__ = "connections"
+    project_id: Mapped[str] = _project_fk()
+    name: Mapped[str] = mapped_column(String(120))
+    kind: Mapped[str] = mapped_column(String(12))
+    host: Mapped[str] = mapped_column(String(255))
+    port: Mapped[int]
+    database: Mapped[str] = mapped_column(String(120))
+    username: Mapped[str] = mapped_column(String(120))
+    password_encrypted: Mapped[str] = mapped_column(Text)
+    use_tls: Mapped[bool]
+
+
+class MlModel(Entity, Base):
+    __tablename__ = "ml_models"
+    __table_args__ = (UniqueConstraint("project_id", "name", "number"),)
+    project_id: Mapped[str] = _project_fk()
+    version_id: Mapped[str] = mapped_column(_fk("dataset_versions.id"), index=True)
+    name: Mapped[str] = mapped_column(String(120))
+    number: Mapped[int]
+    task: Mapped[str] = mapped_column(String(20))
+    algorithm: Mapped[str] = mapped_column(String(40))
+    target: Mapped[str | None] = mapped_column(String(200))
+    features: Mapped[list[Any]]
+    report: Mapped[dict[str, Any]]
+    artifact_key: Mapped[str | None] = mapped_column(String(200))
+    stage: Mapped[str] = mapped_column(String(12), default="candidate")
+
+
+class Schedule(Entity, Base):
+    __tablename__ = "schedules"
+    project_id: Mapped[str] = _project_fk()
+    created_by: Mapped[str] = mapped_column(_fk("users.id"), index=True)
+    connection_id: Mapped[str | None] = mapped_column(_fk("connections.id"), index=True)
+    name: Mapped[str] = mapped_column(String(120))
+    query: Mapped[str | None] = mapped_column(Text)
+    source_name: Mapped[str | None] = mapped_column(String(120))
+    output_name: Mapped[str] = mapped_column(String(120))
+    pipeline: Mapped[dict[str, Any]]
+    interval_minutes: Mapped[int]
+    next_run_at: Mapped[dt.datetime] = mapped_column(index=True)
+    enabled: Mapped[bool] = mapped_column(default=True)
+    last_status: Mapped[str | None] = mapped_column(Text)
+
+
+class Comment(Entity, Base):
+    __tablename__ = "comments"
+    project_id: Mapped[str] = _project_fk()
+    user_id: Mapped[str] = mapped_column(_fk("users.id"), index=True)
+    version_id: Mapped[str | None] = mapped_column(_fk("dataset_versions.id"), index=True)
+    body: Mapped[str] = mapped_column(Text)

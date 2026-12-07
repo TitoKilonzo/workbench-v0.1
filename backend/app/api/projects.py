@@ -130,7 +130,8 @@ def upload(project_id: str, file: UploadFile, user: CurrentUser, db: Db) -> Vers
         except IngestionError as error:
             raise HTTPException(422, str(error)) from error
     name = Path(filename).stem[:120] or "dataset"
-    version = services.create_version(db, project_id, name, frame)
+    version = services.create_version(db, project_id, name, frame,
+                                      source=f"upload: {filename}")
     services.audit(db, user.id, "dataset_upload", project_id, filename)
     db.commit()
     return version_out(version)

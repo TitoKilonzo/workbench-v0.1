@@ -20,6 +20,10 @@ class Settings(BaseSettings):
     cookie_secure: bool = True
     token_hours: int = 12
     max_upload_mb: int = 200
+    encryption_key: SecretStr | None = None  # Fernet key; required for connections
+    blocked_db_hosts: str = "db,redis,api,web,proxy,worker,migrate"
+    allow_local_connections: bool = False  # development and tests only
+    max_import_rows: int = 2_000_000
 
 
 @lru_cache

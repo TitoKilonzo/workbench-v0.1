@@ -94,3 +94,18 @@ export async function download(path: string, body?: unknown): Promise<void> {
 
 export const errorText = (error: unknown): string =>
   error instanceof Error ? error.message : "unexpected error";
+
+export interface Job {
+  status: string; error: string | null;
+  result_version_id: string | null; result_model_id: string | null;
+}
+
+/** Poll a background job until it finishes; throws with the job's message. */
+export async function waitForJob(started: { job_id: string }): Promise<Job> {
+  for (;;) {
+    const job = await api<Job>(`/jobs/${started.job_id}`);
+    if (job.status === "failed") throw new Error(job.error ?? "the job failed");
+    if (job.status === "done") return job;
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+  }
+}

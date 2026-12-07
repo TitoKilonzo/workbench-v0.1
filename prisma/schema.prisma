@@ -1,0 +1,212 @@
+// Source of truth for the PostgreSQL schema. After editing, run:
+//   npx prisma migrate dev --name <change>
+// and mirror the change in backend/app/db/models.py (a test checks both).
+
+datasource db {
+  provider = "postgresql"
+}
+
+model AuditLog {
+  user_id String? @db.VarChar(32)
+  project_id String? @db.VarChar(32)
+  action String @db.VarChar(60)
+  detail String @db.VarChar(300)
+  id String @id @db.VarChar(32)
+  created_at DateTime @db.Timestamptz(6)
+
+  @@index([project_id])
+  @@index([user_id])
+  @@map("audit_log")
+}
+
+model Project {
+  name String @db.VarChar(120)
+  id String @id @db.VarChar(32)
+  created_at DateTime @db.Timestamptz(6)
+  connections_list Connection[]
+  dataset_versions_list DatasetVersion[]
+  jobs_list Job[]
+  memberships_list Membership[]
+  pipelines_list SavedPipeline[]
+  charts_list SavedChart[]
+  comments_list Comment[]
+  ml_models_list MlModel[]
+  schedules_list Schedule[]
+
+  @@map("projects")
+}
+
+model User {
+  email String @db.VarChar(320)
+  password_hash String @db.VarChar(200)
+  id String @id @db.VarChar(32)
+  created_at DateTime @db.Timestamptz(6)
+  memberships_list Membership[]
+  comments_list Comment[]
+  schedules_list Schedule[]
+
+  @@unique([email])
+  @@map("users")
+}
+
+model Connection {
+  project_id String @db.VarChar(32)
+  name String @db.VarChar(120)
+  kind String @db.VarChar(12)
+  host String @db.VarChar(255)
+  port Int
+  database String @db.VarChar(120)
+  username String @db.VarChar(120)
+  password_encrypted String
+  use_tls Boolean
+  id String @id @db.VarChar(32)
+  created_at DateTime @db.Timestamptz(6)
+  project_ref Project @relation(fields: [project_id], references: [id], onDelete: Cascade)
+  schedules_list Schedule[]
+
+  @@index([project_id])
+  @@map("connections")
+}
+
+model DatasetVersion {
+  project_id String @db.VarChar(32)
+  name String @db.VarChar(120)
+  number Int
+  storage_key String @db.VarChar(200)
+  rows Int
+  columns Json
+  parent_id String? @db.VarChar(32)
+  pipeline Json?
+  source String? @db.VarChar(300)
+  id String @id @db.VarChar(32)
+  created_at DateTime @db.Timestamptz(6)
+  project_ref Project @relation(fields: [project_id], references: [id], onDelete: Cascade)
+  charts_list SavedChart[]
+  comments_list Comment[]
+  ml_models_list MlModel[]
+
+  @@unique([project_id, name, number])
+  @@index([project_id])
+  @@map("dataset_versions")
+}
+
+model Job {
+  project_id String @db.VarChar(32)
+  kind String @db.VarChar(10)
+  status String @db.VarChar(10)
+  request Json
+  error String?
+  result_version_id String? @db.VarChar(32)
+  result_model_id String? @db.VarChar(32)
+  id String @id @db.VarChar(32)
+  created_at DateTime @db.Timestamptz(6)
+  project_ref Project @relation(fields: [project_id], references: [id], onDelete: Cascade)
+
+  @@index([project_id])
+  @@map("jobs")
+}
+
+model Membership {
+  project_id String @db.VarChar(32)
+  user_id String @db.VarChar(32)
+  role String @db.VarChar(10)
+  project_ref Project @relation(fields: [project_id], references: [id], onDelete: Cascade)
+  user_ref User @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@id([project_id, user_id])
+  @@index([user_id])
+  @@map("memberships")
+}
+
+model SavedPipeline {
+  project_id String @db.VarChar(32)
+  name String @db.VarChar(120)
+  definition Json
+  id String @id @db.VarChar(32)
+  created_at DateTime @db.Timestamptz(6)
+  project_ref Project @relation(fields: [project_id], references: [id], onDelete: Cascade)
+
+  @@index([project_id])
+  @@map("pipelines")
+}
+
+model SavedChart {
+  project_id String @db.VarChar(32)
+  version_id String @db.VarChar(32)
+  name String @db.VarChar(120)
+  spec Json
+  id String @id @db.VarChar(32)
+  created_at DateTime @db.Timestamptz(6)
+  project_ref Project @relation(fields: [project_id], references: [id], onDelete: Cascade)
+  version_ref DatasetVersion @relation(fields: [version_id], references: [id], onDelete: Cascade)
+
+  @@index([project_id])
+  @@index([version_id])
+  @@map("charts")
+}
+
+model Comment {
+  project_id String @db.VarChar(32)
+  user_id String @db.VarChar(32)
+  version_id String? @db.VarChar(32)
+  body String
+  id String @id @db.VarChar(32)
+  created_at DateTime @db.Timestamptz(6)
+  project_ref Project @relation(fields: [project_id], references: [id], onDelete: Cascade)
+  user_ref User @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  version_ref DatasetVersion? @relation(fields: [version_id], references: [id], onDelete: Cascade)
+
+  @@index([project_id])
+  @@index([user_id])
+  @@index([version_id])
+  @@map("comments")
+}
+
+model MlModel {
+  project_id String @db.VarChar(32)
+  version_id String @db.VarChar(32)
+  name String @db.VarChar(120)
+  number Int
+  task String @db.VarChar(20)
+  algorithm String @db.VarChar(40)
+  target String? @db.VarChar(200)
+  features Json
+  report Json
+  artifact_key String? @db.VarChar(200)
+  stage String @db.VarChar(12)
+  id String @id @db.VarChar(32)
+  created_at DateTime @db.Timestamptz(6)
+  project_ref Project @relation(fields: [project_id], references: [id], onDelete: Cascade)
+  version_ref DatasetVersion @relation(fields: [version_id], references: [id], onDelete: Cascade)
+
+  @@unique([project_id, name, number])
+  @@index([project_id])
+  @@index([version_id])
+  @@map("ml_models")
+}
+
+model Schedule {
+  project_id String @db.VarChar(32)
+  created_by String @db.VarChar(32)
+  connection_id String? @db.VarChar(32)
+  name String @db.VarChar(120)
+  query String?
+  source_name String? @db.VarChar(120)
+  output_name String @db.VarChar(120)
+  pipeline Json
+  interval_minutes Int
+  next_run_at DateTime @db.Timestamptz(6)
+  enabled Boolean
+  last_status String?
+  id String @id @db.VarChar(32)
+  created_at DateTime @db.Timestamptz(6)
+  connection_ref Connection? @relation(fields: [connection_id], references: [id], onDelete: Cascade)
+  created_by_ref User @relation(fields: [created_by], references: [id], onDelete: Cascade)
+  project_ref Project @relation(fields: [project_id], references: [id], onDelete: Cascade)
+
+  @@index([connection_id])
+  @@index([created_by])
+  @@index([next_run_at])
+  @@index([project_id])
+  @@map("schedules")
+}

@@ -48,3 +48,17 @@ def local_path(key: str) -> Path:
 
 def scan(key: str) -> pl.LazyFrame:
     return pl.scan_parquet(local_path(key))
+
+
+def save_bytes(data: bytes, key: str) -> None:
+    """Write a new binary object (model artifacts). Never overwrites."""
+    path = _local(key)
+    if path.exists():
+        raise FileExistsError(f"object already exists: {key}")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    partial = path.with_suffix(".partial")
+    partial.write_bytes(data)
+    shutil.move(partial, path)
+    bucket = get_settings().s3_bucket
+    if bucket:
+        _s3().upload_file(str(path), bucket, key)

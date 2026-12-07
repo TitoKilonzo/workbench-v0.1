@@ -4,50 +4,21 @@ import { useCallback, useEffect, useState } from "react";
 import { api, errorText, Issue, Project, Version } from "@/lib/api";
 import { newStepId } from "@/lib/steps";
 import ChartsTab from "./ChartsTab";
+import ConnectTab from "./ConnectTab";
 import CleanTab, { History, push } from "./CleanTab";
 import DashboardTab from "./DashboardTab";
 import ExportTab from "./ExportTab";
+import LineageTab from "./LineageTab";
+import ModelTab from "./ModelTab";
 import ProfileTab from "./ProfileTab";
+import ScheduleTab from "./ScheduleTab";
 import SqlTab from "./SqlTab";
+import TeamTab from "./TeamTab";
 
-const TABS = ["Profile", "Clean", "Charts", "Dashboard", "SQL", "Export", "Members"] as const;
+const TABS = ["Connect", "Profile", "Clean", "Charts", "Dashboard", "SQL", "Model", "Schedules",
+  "Lineage", "Export", "Team"] as const;
 type Tab = (typeof TABS)[number];
 const EMPTY: History = { past: [], steps: [], future: [] };
-
-function Members({ project }: { project: Project }) {
-  const [members, setMembers] = useState<{ email: string; role: string }[]>([]);
-  const [email, setEmail] = useState("");
-  const [role, setRole] = useState("viewer");
-  const [error, setError] = useState("");
-  const load = useCallback(() => {
-    api<{ email: string; role: string }[]>(`/projects/${project.id}/members`)
-      .then(setMembers).catch((e) => setError(errorText(e)));
-  }, [project.id]);
-  useEffect(load, [load]);
-
-  return (
-    <div className="stack">
-      <ul className="list">{members.map((m) => <li key={m.email}>{m.email}: {m.role}</li>)}</ul>
-      {project.role === "owner" && (
-        <form className="row" onSubmit={(e) => {
-          e.preventDefault();
-          setError("");
-          api(`/projects/${project.id}/members`, "PUT", { email, role })
-            .then(() => { setEmail(""); load(); })
-            .catch((err) => setError(errorText(err)));
-        }}>
-          <input type="email" required placeholder="Email of an existing account"
-            aria-label="Member email" value={email} onChange={(e) => setEmail(e.target.value)} />
-          <select value={role} aria-label="Role" onChange={(e) => setRole(e.target.value)}>
-            <option>viewer</option><option>editor</option><option>owner</option>
-          </select>
-          <button type="submit">Set role</button>
-        </form>
-      )}
-      {error && <p className="error">{error}</p>}
-    </div>
-  );
-}
 
 export default function Workspace({ project }: { project: Project }) {
   const [datasets, setDatasets] = useState<Version[]>([]);
@@ -80,6 +51,19 @@ export default function Workspace({ project }: { project: Project }) {
   }
 
   const version = datasets.find((d) => d.id === selected);
+  const created = async (id: string) => {
+    setHistory(EMPTY);
+    await load(id);
+  };
+  // Tabs that work before any dataset exists.
+  const standalone = tab === "Team" ? (
+    <TeamTab project={project} version={version} datasets={datasets} />
+  ) : tab === "Connect" ? (
+    canEdit ? <ConnectTab project={project} onImported={created} />
+      : <p className="muted">Connections need the editor role.</p>
+  ) : tab === "Schedules" ? (
+    <ScheduleTab projectId={project.id} datasets={datasets} canEdit={canEdit} />
+  ) : tab === "Lineage" ? <LineageTab projectId={project.id} /> : null;
 
   return (
     <div className="stack">
@@ -122,7 +106,7 @@ export default function Workspace({ project }: { project: Project }) {
       </nav>
 
       <div className="panel">
-        {tab === "Members" ? <Members project={project} />
+        {standalone ? standalone
           : !version ? <p className="muted">Upload a dataset to begin.</p>
           : tab === "Profile" ? (
             <ProfileTab version={version} onFix={(fix: NonNullable<Issue["fix"]>) => {
@@ -131,11 +115,7 @@ export default function Workspace({ project }: { project: Project }) {
             }} />
           ) : tab === "Clean" ? (
             <CleanTab projectId={project.id} version={version} datasets={datasets}
-              history={history} setHistory={setHistory} canEdit={canEdit}
-              onCreated={async (id) => {
-                setHistory(EMPTY);
-                await load(id);
-              }} />
+              history={history} setHistory={setHistory} canEdit={canEdit} onCreated={created} />
           ) : tab === "Charts" ? (
             <ChartsTab key={version.id} projectId={project.id} version={version}
               canEdit={canEdit} />
@@ -144,6 +124,9 @@ export default function Workspace({ project }: { project: Project }) {
           ) : tab === "SQL" ? (
             canEdit ? <SqlTab key={version.id} projectId={project.id} datasets={datasets}
               version={version} /> : <p className="muted">SQL needs the editor role.</p>
+          ) : tab === "Model" ? (
+            <ModelTab projectId={project.id} version={version} canEdit={canEdit}
+              onDatasetsChanged={() => load()} />
           ) : <ExportTab key={version.id} version={version} />}
       </div>
     </div>

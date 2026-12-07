@@ -36,7 +36,8 @@ export default function ExportTab({ version }: { version: Version }) {
       <h3>Data</h3>
       <div className="row">
         {([["xlsx", "Excel"], ["csv", "CSV"], ["parquet", "Parquet"],
-          ["powerbi", "Power BI bundle"]] as const).map(([kind, label]) => (
+          ["powerbi", "Power BI bundle"],
+          ["pbip", "Power BI project (PBIP)"]] as const).map(([kind, label]) => (
           <button key={kind} onClick={() => attempt(() =>
             download(`/versions/${version.id}/export/${kind}`))}>{label}</button>
         ))}

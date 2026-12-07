@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import {
   api, ApiError, Column, download, errorText, Pipeline, Preview, SavedPipeline, Step, Version,
+  waitForJob,
 } from "@/lib/api";
 import { describe, OPERATIONS } from "@/lib/steps";
 import DataTable from "./DataTable";
@@ -65,18 +66,11 @@ export default function CleanTab({ projectId, version, datasets, history, setHis
 
   const run = () => attempt(async () => {
     setStatus("Running...");
-    const { job_id } = await api<{ job_id: string }>(
-      `/versions/${version.id}/run`, "POST", { pipeline, output_name: version.name });
-    for (;;) {
-      const job = await api<{ status: string; error: string | null;
-        result_version_id: string | null }>(`/jobs/${job_id}`);
-      if (job.status === "failed") throw new Error(job.error ?? "run failed");
-      if (job.status === "done" && job.result_version_id) {
-        setStatus("Done. Showing the new version.");
-        await onCreated(job.result_version_id);
-        return;
-      }
-      await new Promise((resolve) => setTimeout(resolve, 1000));
+    const job = await waitForJob(await api<{ job_id: string }>(
+      `/versions/${version.id}/run`, "POST", { pipeline, output_name: version.name }));
+    if (job.result_version_id) {
+      setStatus("Done. Showing the new version.");
+      await onCreated(job.result_version_id);
     }
   });
 

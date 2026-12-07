@@ -1,0 +1,16 @@
+{
+  "name": "workbench-prisma",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "validate": "prisma validate",
+    "deploy": "prisma migrate deploy",
+    "dev": "prisma migrate dev"
+  },
+  "dependencies": {
+    "prisma": "7.10.1"
+  },
+  "overrides": {
+    "effect": "3.22.6"
+  }
+}
