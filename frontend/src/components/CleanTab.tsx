@@ -5,14 +5,11 @@ import {
   api, ApiError, Column, download, errorText, Pipeline, Preview, SavedPipeline, Step, Version,
   waitForJob,
 } from "@/lib/api";
+import { History, push } from "@/lib/history";
 import { describe, OPERATIONS } from "@/lib/steps";
 import DataTable from "./DataTable";
 import StepForm from "./StepForm";
 
-export interface History { past: Step[][]; steps: Step[]; future: Step[][] }
-
-export const push = (h: History, steps: Step[]): History =>
-  ({ past: [...h.past.slice(-99), h.steps], steps, future: [] });
 
 export default function CleanTab({ projectId, version, datasets, history, setHistory, canEdit,
   onCreated }: {

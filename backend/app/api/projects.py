@@ -50,6 +50,8 @@ class VersionOut(BaseModel):
     rows: int
     columns: list[dict[str, str]]
     parent_id: str | None
+    source: str | None
+    created_at: str
 
 
 class PipelineIn(NameIn):
@@ -63,7 +65,8 @@ class ChartIn(NameIn):
 
 def version_out(v: DatasetVersion) -> VersionOut:
     return VersionOut(id=v.id, name=v.name, number=v.number, rows=v.rows,
-                      columns=v.columns, parent_id=v.parent_id)
+                      columns=v.columns, parent_id=v.parent_id, source=v.source,
+                      created_at=v.created_at.isoformat())
 
 
 @router.get("/projects")
@@ -74,6 +77,16 @@ def list_projects(user: CurrentUser, db: Db, page: int = Page,
         .where(Membership.user_id == user.id)
         .order_by(Project.created_at.desc()).offset(page * size).limit(size))
     return [ProjectOut(id=p.id, name=p.name, role=role) for p, role in rows]
+
+
+@router.get("/projects/{project_id}")
+def get_project(project_id: str, user: CurrentUser, db: Db) -> ProjectOut:
+    require(db, user, project_id, "viewer")
+    project = db.get(Project, project_id)
+    membership = db.get(Membership, (project_id, user.id))
+    if project is None or membership is None:
+        raise HTTPException(404, "project not found")
+    return ProjectOut(id=project.id, name=project.name, role=membership.role)
 
 
 @router.post("/projects", status_code=201)

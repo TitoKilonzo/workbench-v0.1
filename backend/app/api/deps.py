@@ -29,6 +29,15 @@ def current_user(db: Db, wb_session: Annotated[str | None, Cookie()] = None) -> 
 CurrentUser = Annotated[User, Depends(current_user)]
 
 
+def current_admin(user: CurrentUser) -> User:
+    if not user.is_admin:
+        raise HTTPException(403, "this action needs an administrator account")
+    return user
+
+
+CurrentAdmin = Annotated[User, Depends(current_admin)]
+
+
 def require(db: Session, user: User, project_id: str, role: Role) -> None:
     membership = db.get(Membership, (project_id, user.id))
     if membership is None:

@@ -1,10 +1,10 @@
 export type Role = "viewer" | "editor" | "owner";
-export interface User { id: string; email: string }
+export interface User { id: string; email: string; is_admin: boolean }
 export interface Project { id: string; name: string; role: Role }
 export interface Column { name: string; type: string }
 export interface Version {
   id: string; name: string; number: number; rows: number;
-  columns: Column[]; parent_id: string | null;
+  columns: Column[]; parent_id: string | null; source: string | null; created_at: string;
 }
 export type Scalar = string | number | boolean;
 export type Step = { id: string; op: string; enabled?: boolean } & Record<string, unknown>;
@@ -108,4 +108,27 @@ export async function waitForJob(started: { job_id: string }): Promise<Job> {
     if (job.status === "done") return job;
     await new Promise((resolve) => setTimeout(resolve, 1000));
   }
+}
+
+export interface Overview {
+  counts: Record<"datasets" | "versions" | "derived" | "charts" | "pipelines" | "models"
+    | "schedules" | "connections", number>;
+  recent_versions: { id: string; name: string; number: number; rows: number;
+    source: string | null; created_at: string }[];
+  activity: { action: string; email: string | null; detail: string; created_at: string }[];
+}
+
+export interface ContactMessage {
+  id: string; name: string; email: string; organisation: string | null;
+  topic: string; message: string; created_at: string;
+}
+
+export function timeAgo(iso: string): string {
+  const minutes = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
+  if (minutes < 1) return "just now";
+  if (minutes < 60) return `${minutes} min ago`;
+  const hours = Math.round(minutes / 60);
+  if (hours < 24) return `${hours} h ago`;
+  const days = Math.round(hours / 24);
+  return days < 30 ? `${days} d ago` : new Date(iso).toLocaleDateString();
 }

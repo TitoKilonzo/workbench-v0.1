@@ -23,6 +23,7 @@ class Credentials(BaseModel):
 class UserOut(BaseModel):
     id: str
     email: str
+    is_admin: bool
 
 
 def _start(response: Response, user: User) -> UserOut:
@@ -30,7 +31,7 @@ def _start(response: Response, user: User) -> UserOut:
     response.set_cookie(
         COOKIE, security.create_token(user.id), httponly=True, samesite="strict",
         secure=settings.cookie_secure, max_age=settings.token_hours * 3600)
-    return UserOut(id=user.id, email=user.email)
+    return UserOut(id=user.id, email=user.email, is_admin=user.is_admin)
 
 
 def _client_key(request: Request) -> str:
@@ -75,4 +76,4 @@ def logout(response: Response) -> None:
 
 @router.get("/me")
 def me(user: CurrentUser) -> UserOut:
-    return UserOut(id=user.id, email=user.email)
+    return UserOut(id=user.id, email=user.email, is_admin=user.is_admin)

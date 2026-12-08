@@ -18,8 +18,10 @@
     backend/tests/
     prisma/        schema.prisma, migrations, migration container
     frontend/src/
-      app/         page and layout
-      components/  one component per workspace tab
-      lib/         typed API client and step definitions
+      app/(site)/  public pages: home, features, security, about, contact
+      app/(auth)/  login and signup
+      app/app/     portal: projects, inbox, [projectId], [projectId]/[tab]
+      components/  site/ (public), portal/ (shell, project context), one component per section
+      lib/         API client, session, navigation map, step definitions
       styles/      theme tokens and layout
     docker-compose.yml, Caddyfile, .env.example

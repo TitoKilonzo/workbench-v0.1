@@ -39,6 +39,7 @@ model Project {
 model User {
   email String @db.VarChar(320)
   password_hash String @db.VarChar(200)
+  is_admin Boolean @default(false)
   id String @id @db.VarChar(32)
   created_at DateTime @db.Timestamptz(6)
   memberships_list Membership[]
@@ -209,4 +210,17 @@ model Schedule {
   @@index([next_run_at])
   @@index([project_id])
   @@map("schedules")
+}
+
+model ContactMessage {
+  id String @id @db.VarChar(32)
+  created_at DateTime @db.Timestamptz(6)
+  name String @db.VarChar(120)
+  email String @db.VarChar(320)
+  organisation String? @db.VarChar(160)
+  topic String @db.VarChar(30)
+  message String
+
+  @@index([created_at])
+  @@map("contact_messages")
 }

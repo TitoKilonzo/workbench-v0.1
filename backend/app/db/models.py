@@ -8,10 +8,12 @@ from sqlalchemy import (
     JSON,
     DateTime,
     ForeignKey,
+    Index,
     MetaData,
     String,
     Text,
     UniqueConstraint,
+    false,
 )
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
@@ -57,6 +59,8 @@ class User(Entity, Base):
     __tablename__ = "users"
     email: Mapped[str] = mapped_column(String(320), unique=True)
     password_hash: Mapped[str] = mapped_column(String(200))
+    # Granted only from the command line (python -m app.cli make-admin EMAIL).
+    is_admin: Mapped[bool] = mapped_column(default=False, server_default=false())
 
 
 class Project(Entity, Base):
@@ -174,3 +178,13 @@ class Comment(Entity, Base):
     user_id: Mapped[str] = mapped_column(_fk("users.id"), index=True)
     version_id: Mapped[str | None] = mapped_column(_fk("dataset_versions.id"), index=True)
     body: Mapped[str] = mapped_column(Text)
+
+
+class ContactMessage(Entity, Base):
+    __tablename__ = "contact_messages"
+    __table_args__ = (Index("contact_messages_created_at_idx", "created_at"),)
+    name: Mapped[str] = mapped_column(String(120))
+    email: Mapped[str] = mapped_column(String(320))
+    organisation: Mapped[str | None] = mapped_column(String(160))
+    topic: Mapped[str] = mapped_column(String(30))
+    message: Mapped[str] = mapped_column(Text)

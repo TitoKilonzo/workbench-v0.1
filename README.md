@@ -33,6 +33,21 @@ and applied with psql. After the first deploy, check for drift:
 
     docker compose run --rm migrate npx prisma migrate status
 
+## Site and portal
+
+Public pages (/, /features, /security, /about, /contact, /login, /signup) work before
+sign-in. The portal lives under /app: projects, a per-project overview, and one URL per
+section (/app/<project>/clean, /charts, ...). Press Ctrl+K in the portal to jump anywhere.
+
+Contact form messages are read by administrators at /app/inbox. Admin is granted only from
+the command line (never by email address or first registration):
+
+    docker compose exec api python -m app.cli make-admin you@example.com
+    docker compose exec api python -m app.cli remove-admin you@example.com
+
+The public pages state what is not built (no audit certification, SSO or password reset);
+keep them accurate if that changes.
+
 ## Go-live checklist
 
 1. Run the stack on staging; check `docker compose logs`.
